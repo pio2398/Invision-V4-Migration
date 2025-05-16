@@ -6,7 +6,7 @@ require File.expand_path(File.dirname(__FILE__) + "/base.rb")
 
 class ImportScripts::IPBoard4 < ImportScripts::Base
     BATCH_SIZE = 5000
-    UPLOADS_DIR = "/path/to/uploads"
+    UPLOADS_DIR = "/shared/ipb-upload/"
     TABLE_PREFIX = ENV["TABLE_PREFIX"] || "ipb_"
 
     SiteSetting.disable_emails = "non-staff"
@@ -33,7 +33,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
         import_posts
         import_likes
         import_tags
-        import_articles
+        # import_articles
     end
 
     def fetch_forum_moderators
@@ -74,7 +74,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
         puts "", "importing users..."
 
         last_user_id = -1
-        about_me_column = "field_11"
+        about_me_column = "field_25"
         total_users = mysql_query("SELECT COUNT(*) count FROM #{TABLE_PREFIX}core_members").first["count"]
         moderator_ids = fetch_forum_moderators
         admin_ids = fetch_admins
@@ -258,7 +258,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
                 
                 if user_id.nil?
                     puts "Skipping topic #{t["id"]} - User ID #{t['starter_id']} not found"
-                    next
+                    user_id = 1
                 end
                 {
                     id: "t-#{t["id"]}",
@@ -318,7 +318,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
 
                 if user_id.nil?
                     puts "Skipping post #{p["id"]} - User ID #{p["author_id"]} not found"
-                    next
+                    user_id = 1
                 end
     
                 {
@@ -464,7 +464,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
                 
                 if user_id.nil?
                     puts "Skipping article #{t["id"]} - User ID #{t['member_id']} not found"
-                    next
+                    user_id = 1
                 end
 
                 {
@@ -632,8 +632,11 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
                             img.replace(image_url)
                         end
                     rescue StandardError => e
+                        puts "Error processing emoticon upload: #{e.message}"
                     end
-                end
+                else
+                    puts "File not found: #{path}"
+                end       
             elsif img["src"]&.match(%r{^uploads/emoticons/(.+)$})
                 filename = $1.encode("UTF-8", invalid: :replace, undef: :replace, replace: "")
                 path = File.join(UPLOADS_DIR, "emoticons", filename)
