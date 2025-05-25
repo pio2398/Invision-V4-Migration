@@ -501,6 +501,26 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
       
         doc = Nokogiri::HTML5.fragment(raw)
 
+        doc.css("div.ipsSpoiler").each do |spoiler_div|
+            title_el   = spoiler_div.at_css('.ipsSpoiler_header span')
+            title_text = title_el&.text&.strip || 'Spoiler'
+            content_el = spoiler_div.at_css('.ipsSpoiler_contents')
+            if content_el.nil?
+              imported_cid = spoiler_div['data-cid']
+              post_id = imported_cid && post_id_from_imported_post_id(imported_cid)
+              puts "⚠️  #{Time.now.iso8601} — Missing .ipsSpoiler_contents for spoiler “#{title_text}”. Skipping. Post ID: #{post_id || 'unknown'} (imported CID: #{imported_cid || 'none'})"
+              next
+            end
+          
+            details_block = <<~BB.chomp
+              [details=#{title_text}]
+              #{content_el.inner_html}
+              [/details]
+            BB
+            spoiler_div.replace(details_block)
+          end
+
+
         doc.css("blockquote.ipsBlockquote").each do |bq|
           post_id = post_id_from_imported_post_id(bq["data-cid"])
           if post = Post.find_by(id: post_id)
