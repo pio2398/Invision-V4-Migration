@@ -1,0 +1,55 @@
+1. wyłącz normalizacje adresów e-mail
+2. Blocked email domains 
+
+
+3. Import bazy
+    docker run -d -e MYSQL_ROOT_PASSWORD=pass -e MYSQL_USER=user -e MYSQL_PASSWORD=pass -e MYSQL_DATABASE=st_ipb -v "$PWD":/backup --name=mysql mysql
+
+4. rebuild
+
+Add to mysql template gem install reverse_markdown
+
+
+
+
+# After every snapshot restore
+
+4. 
+
+Ustawić załączniki na dowolne.
+docker start mysql
+
+
+5. Skrypt
+cd /var/discourse
+./launcher enter import
+sudo apt install vim neovim
+vim script/import_scripts/ipboard4.rb
+
+
+export DB_HOST="172.17.0.3"
+export DB_PW="pass"
+export DB_NAME="st_ipb"
+su discourse -c "bundle exec ruby script/import_scripts/ipboard4.rb"
+
+
+
+
+
+Otwarte tematy:
+
+PMy i anomimowi userzy:
+
+https://github.com/discourse/discourse/blob/main/script/import_scripts/phpbb3/importer.rb
+
+
+- Kopiowanie poli profili
+- Przekierowania postów, tematow.
+
+
+rsync root@server-1.lan:/mnt/stalkerteam/stalkerteam/backup/stalkerteam-r2/stalkerteam-attachments/ /home/piotrek/stalkerteam-r2/files/ -av
+rsync root@server-1.lan:/mnt/stalkerteam/stalkerteam/backup/stalkerteam-r2/stalkerteam-public/ /home/piotrek/stalkerteam-r2/files/ -av
+
+ mysql -u user -p st_ipb < st_ipb_dump.sql
+
+Zkxxs3WgWAevVSB3

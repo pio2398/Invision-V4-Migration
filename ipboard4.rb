@@ -257,7 +257,7 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
                 user_id = user_id_from_imported_user_id(t["starter_id"])
                 
                 if user_id.nil?
-                    puts "Skipping topic #{t["id"]} - User ID #{t['starter_id']} not found"
+                    puts "Importing topic as created by guest#{t["id"]} - User ID #{t['starter_id']} not found"
                     user_id = 1
                 end
                 {
@@ -422,6 +422,85 @@ class ImportScripts::IPBoard4 < ImportScripts::Base
                 end
             end
         end
+    end
+
+    def import_chat_messages
+        puts "", "importing chat messages into General channel..."
+        
+        # Find the existing General channel
+        general_channel = Chat::Channel.find_by(name: "General")
+        if general_channel.nil?
+            puts "General channel not found, skipping chat import"
+            return
+        end
+
+        last_id = -1
+        total_messages = mysql_query("SELECT COUNT(*) count FROM #{TABLE_PREFIX}bimchatbox_chat").first["count"]
+        
+        # # Disable real-time events during import
+        # Chat::Publisher.off!
+
+        batches(BATCH_SIZE) do |offset|
+            messages = mysql_query(<<-SQL).to_a
+                SELECT id, user, chat, time
+                FROM #{TABLE_PREFIX}bimchatbox_chat
+                WHERE id > #{last_id}
+                ORDER BY id
+                LIMIT #{BATCH_SIZE}
+            SQL
+
+            break if messages.empty?
+            last_id = messages[-1]["id"]
+            
+            messages.each do |m|
+                user_id = user_id_from_imported_user_id(m["user"])
+                next unless user_id
+                
+                raw = clean_up(m["chat"], user_id)
+                next if raw.blank?
+                
+                # Create chat message
+                message = Chat::Message.create!(
+                    chat_channel: general_channel,
+                    user_id: user_id,
+                    message: raw,
+                    cooked: PrettyText.cook(raw),
+                    created_at: Time.zone.at(m["time"]),
+                    updated_at: Time.zone.at(m["time"])
+                )
+                
+                # # Update channel metadata
+                # if message.created_at > (general_channel.last_message_sent_at || Time.at(0))
+                #     general_channel.update!(
+                #         last_message_id: message.id,
+                #         last_message_sent_at: message.created_at
+                #     )
+                # end
+                
+                # # Create membership
+                # membership = Chat::UserChatChannelMembership.find_or_initialize_by(
+                #     user_id: user_id,
+                #     chat_channel_id: general_channel.id
+                # )
+                # membership.update!(
+                #     following: true,
+                #     last_read_message_id: message.id,
+                #     unread_count: 0
+                # )
+            end
+        end
+        
+        # Update user count after all messages are imported
+        general_channel.update!(
+            user_count: Chat::UserChatChannelMembership.where(
+                chat_channel_id: general_channel.id
+            ).count
+        )
+        
+        # # Re-enable real-time events
+        # Chat::Publisher.on!
+        
+        puts "Imported #{total_messages} chat messages into the General channel."
     end
 
     def import_articles
